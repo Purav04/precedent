@@ -1,0 +1,390 @@
+modules:
+  # ---------------------------------------------------------------------------
+  # Rovo: agent, reusable skill, and MCP server. All three share the actions.
+  # ---------------------------------------------------------------------------
+  rovo:agent:
+    - key: precedent-agent
+      name: Precedent
+      description: Your team's decision memory. Finds what was decided and why, and
+        checks new work against it.
+      icon: resource:static;icons/precedent.svg
+      prompt: resource:prompts;agent.md
+      conversationStarters:
+        - What have we decided about authentication?
+        - Does this work item conflict with any past decisions?
+        - Log a decision we just made
+        - Who should I talk to before changing DEC-1?
+      actions:
+        - search-decisions
+        - get-decision
+        - check-conflicts
+        - log-decision
+        - supersede-decision
+        - who-to-ask
+        - scan-page
+      skills:
+        - decision-review
+
+  rovo:skill:
+    - key: decision-review
+      source:
+        dir: skills/decision-review
+      dependencies:
+        tools:
+          - check-conflicts
+          - search-decisions
+          - get-decision
+          - who-to-ask
+
+  rovo:mcp:
+    - key: precedent-mcp
+      name: Precedent
+      tools:
+        - search-decisions
+        - get-decision
+        - check-conflicts
+        - log-decision
+        - who-to-ask
+
+  action:
+    - key: search-decisions
+      name: Search decisions
+      function: search-decisions-fn
+      actionVerb: GET
+      description: "Search the team's decision log by keyword to answer \"what did we
+        decide about X\" or \"why do we do Y\", or to find a DEC reference.
+        Returns statement, rationale, who decided, when, and the source link."
+      inputs:
+        query:
+          title: Query
+          type: string
+          required: false
+          description: Keywords to search for, e.g. "SSO pricing" or "postgres". Leave
+            empty to list recent decisions.
+        status:
+          title: Status
+          type: string
+          required: false
+          description: One of active (default), pending, superseded, reversed, or all.
+        limit:
+          title: Limit
+          type: integer
+          required: false
+          description: Maximum number of decisions to return (1 to 20, default 8).
+
+    - key: get-decision
+      name: Get decision
+      function: get-decision-fn
+      actionVerb: GET
+      description: "Get the full record of one decision by reference (e.g. DEC-12):
+        statement, rationale, rejected alternatives, source quote, history of
+        superseded versions, and linked work items."
+      inputs:
+        decision:
+          title: Decision reference
+          type: string
+          required: true
+          description: The decision reference, e.g. DEC-12.
+
+    - key: check-conflicts
+      name: Check for conflicts
+      function: check-conflicts-fn
+      actionVerb: GET
+      description: "Check a Jira work item or a described plan against all active
+        decisions. Returns conflicting, aligned and related decisions with
+        explanations. From a work item, it uses the current one if no key or
+        text is given."
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: false
+          description: Jira work item key, e.g. PAY-42.
+        text:
+          title: Proposed change
+          type: string
+          required: false
+          description: A description of the planned change, if there is no work item yet.
+
+    - key: log-decision
+      name: Log decision
+      function: log-decision-fn
+      actionVerb: CREATE
+      description: "Record a new decision in the team's decision log when the user
+        states a decision that was made. Confirm the title and statement with
+        the user first."
+      inputs:
+        title:
+          title: Title
+          type: string
+          required: true
+          description: Short name for the decision, e.g. "SSO is Enterprise-only".
+        statement:
+          title: Decision
+          type: string
+          required: true
+          description: The decision as one declarative sentence.
+        rationale:
+          title: Rationale
+          type: string
+          required: false
+          description: Why the decision was made.
+        alternatives:
+          title: Rejected alternatives
+          type: string
+          required: false
+          description: Options that were considered and rejected, separated by semicolons.
+        tags:
+          title: Tags
+          type: string
+          required: false
+          description: Comma-separated topic tags, e.g. "auth, pricing".
+        decidedAt:
+          title: Decided on
+          type: string
+          required: false
+          description: Date of the decision as YYYY-MM-DD. Defaults to today.
+        sourceUrl:
+          title: Source link
+          type: string
+          required: false
+          description: Link to where the decision was made (page, work item, meeting notes).
+
+    - key: supersede-decision
+      name: Supersede decision
+      function: supersede-decision-fn
+      actionVerb: UPDATE
+      description: "Replace an active decision with a new one when the team changes
+        its mind. The old decision is marked superseded and linked to the new
+        one, so history is kept. Not for fixing typos."
+      inputs:
+        decision:
+          title: Decision reference
+          type: string
+          required: true
+          description: The decision being replaced, e.g. DEC-12.
+        newStatement:
+          title: New decision
+          type: string
+          required: true
+          description: The new decision as one declarative sentence.
+        newTitle:
+          title: New title
+          type: string
+          required: false
+          description: Short name for the new decision.
+        reason:
+          title: Reason for change
+          type: string
+          required: true
+          description: Why the decision is changing.
+
+    - key: who-to-ask
+      name: Who to ask
+      function: who-to-ask-fn
+      actionVerb: GET
+      description: "Find who to talk to about a decision using Teamwork Graph: who
+        made it, who owns and contributed to the source page, their teams, and
+        goals linked to the current work item."
+      inputs:
+        decision:
+          title: Decision reference
+          type: string
+          required: true
+          description: The decision reference, e.g. DEC-12.
+
+    - key: scan-page
+      name: Capture decisions from page
+      function: scan-page-fn
+      actionVerb: TRIGGER
+      description: "Read a Confluence page and capture its decisions. Explicit
+        decision items become active decisions; implied ones go to the review
+        inbox. From a Confluence page, it uses the current page."
+      inputs:
+        page:
+          title: Page
+          type: string
+          required: false
+          description: Confluence page URL or id.
+
+  # ---------------------------------------------------------------------------
+  # Platform: LLM, SQL, events, queue
+  # ---------------------------------------------------------------------------
+  llm:
+    - key: precedent-llm
+      model:
+        - claude
+
+  sql:
+    - key: precedent-db
+      engine: mysql
+
+  trigger:
+    - key: confluence-page-trigger
+      function: on-confluence-page-fn
+      events:
+        - avi:confluence:created:page
+        - avi:confluence:updated:page
+    - key: jira-issue-trigger
+      function: on-jira-issue-fn
+      events:
+        - avi:jira:created:issue
+        - avi:jira:updated:issue
+      filter:
+        ignoreSelf: true
+    - key: jira-comment-trigger
+      function: on-jira-comment-fn
+      events:
+        - avi:jira:commented:issue
+      filter:
+        ignoreSelf: true
+    - key: lifecycle-trigger
+      function: on-lifecycle-fn
+      events:
+        - avi:forge:installed:app
+        - avi:forge:upgraded:app
+
+  consumer:
+    - key: job-consumer
+      queue: precedent-jobs
+      function: consume-job-fn
+
+  # ---------------------------------------------------------------------------
+  # UI (UI Kit)
+  # ---------------------------------------------------------------------------
+  jira:issuePanel:
+    - key: precedent-issue-panel
+      resource: issue-panel
+      resolver:
+        function: resolver-fn
+      render: native
+      title: Precedent
+      icon: resource:static;icons/precedent.svg
+
+  # Always visible on every work item (right column), with a conflict lozenge
+  # while collapsed. Same UI as the opt-in panel above.
+  jira:issueContext:
+    - key: precedent-issue-context
+      resource: issue-panel
+      resolver:
+        function: resolver-fn
+      render: native
+      title: Precedent
+      label: Decisions
+      icon: resource:static;icons/precedent.svg
+      dynamicProperties:
+        function: glance-status-fn
+
+  jira:globalPage:
+    - key: precedent-jira-log
+      resource: decision-log
+      resolver:
+        function: resolver-fn
+      render: native
+      title: Decision Log
+      icon: resource:static;icons/precedent.svg
+
+  confluence:globalPage:
+    - key: precedent-confluence-log
+      resource: decision-log
+      resolver:
+        function: resolver-fn
+      render: native
+      title: Decision Log
+      route: decision-log
+      icon: resource:static;icons/precedent.svg
+
+  confluence:contentBylineItem:
+    - key: precedent-byline
+      resource: byline
+      resolver:
+        function: resolver-fn
+      render: native
+      title: Decisions
+      tooltip: Decisions Precedent captured from this page
+      icon: resource:static;icons/precedent.svg
+
+  function:
+    - key: resolver-fn
+      handler: index.resolver
+    - key: search-decisions-fn
+      handler: index.searchDecisions
+    - key: get-decision-fn
+      handler: index.getDecision
+    - key: check-conflicts-fn
+      handler: index.checkConflicts
+    - key: log-decision-fn
+      handler: index.logDecision
+    - key: supersede-decision-fn
+      handler: index.supersedeDecision
+    - key: who-to-ask-fn
+      handler: index.whoToAsk
+    - key: scan-page-fn
+      handler: index.scanPage
+    - key: on-confluence-page-fn
+      handler: index.onConfluencePage
+    - key: on-jira-issue-fn
+      handler: index.onJiraIssue
+    - key: on-jira-comment-fn
+      handler: index.onJiraComment
+    - key: on-lifecycle-fn
+      handler: index.onLifecycle
+    - key: glance-status-fn
+      handler: index.glanceProperties
+    - key: consume-job-fn
+      handler: index.consumeJob
+      timeoutSeconds: 600
+
+resources:
+  - key: issue-panel
+    path: src/frontend/issue-panel.jsx
+  - key: decision-log
+    path: src/frontend/decision-log.jsx
+  - key: byline
+    path: src/frontend/byline.jsx
+  - key: static
+    path: static
+  - key: prompts
+    path: prompts
+
+permissions:
+  scopes:
+    # Map form so the Confluence read scopes can allow offline impersonation:
+    # queue jobs read a page as its editor when the app user lacks space access.
+    storage:app: {}
+    read:jira-work: {}
+    write:jira-work: {}
+    read:jira-user: {}
+    read:confluence-content.summary:
+      allowImpersonation: true
+    read:page:confluence:
+      allowImpersonation: true
+    read:space:confluence:
+      allowImpersonation: true
+    read:graph:user:atlassian: {}
+    read:graph:team:atlassian: {}
+    read:graph:page:confluence: {}
+    read:graph:issue:jira: {}
+    read:graph:goal:atlassian: {}
+
+app:
+  id: ari:cloud:ecosystem::app/bad607c8-ea50-40ea-a2b2-d3ef4bf15637
+  # Required for apps with rovo:skill or rovo:mcp modules (enforced from 2027-01-05).
+  rovo:
+    tag: decision
+    description: Team decision memory. Search decisions, check Jira work for conflicts, log new ones.
+    keywords:
+      - decisions
+      - adr
+      - conflict-check
+      - jira
+      - confluence
+  runtime:
+    name: nodejs22.x
+    architecture: arm64
+    memoryMB: 512
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
