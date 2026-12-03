@@ -65,6 +65,38 @@ export async function listSpaces(mode = 'user') {
     .map((s) => ({ id: String(s.id), key: s.key, name: s.name }));
 }
 
+/**
+ * Creates a page as the current user. Confluence titles are unique per space,
+ * so a taken title gets a timestamp suffix.
+ */
+export async function createPage({ spaceId, title, adf }) {
+  const attempt = (t) =>
+    asUser().requestConfluence(route`/wiki/api/v2/pages`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        spaceId: String(spaceId),
+        status: 'current',
+        title: t,
+        body: { representation: 'atlas_doc_format', value: JSON.stringify(adf) },
+      }),
+    });
+  let res = await attempt(title);
+  if (!res.ok && (res.status === 400 || res.status === 409)) {
+    const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+    res = await attempt(`${title} ${stamp}`);
+  }
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    const err = new Error(`Create page failed: ${res.status} ${body.slice(0, 200)}`);
+    err.status = res.status;
+    throw err;
+  }
+  const page = await res.json();
+  const base = page._links?.base ?? '';
+  return { id: String(page.id), title: page.title, url: base && page._links?.webui ? `${base}${page._links.webui}` : '' };
+}
+
 /** Accepts a page id or any Confluence page URL and returns the id. */
 export function pageIdFrom(input) {
   const s = String(input ?? '').trim();

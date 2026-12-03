@@ -44,6 +44,7 @@ import {
   RELATION,
   StatusLozenge,
   tileStyle,
+  timeAgo,
   useRemote,
   WhoToAsk,
 } from './shared.jsx';
@@ -282,7 +283,7 @@ function LogDecisionModal({ onClose, onCreated }) {
 // Tabs
 // ---------------------------------------------------------------------------
 
-function DecisionsTab({ onOpen, refreshKey, onLog }) {
+function DecisionsTab({ onOpen, refreshKey, onLog, onChanged }) {
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
   const [status, setStatus] = useState(STATUS_OPTIONS[0]);
@@ -299,6 +300,12 @@ function DecisionsTab({ onOpen, refreshKey, onLog }) {
     { query: debounced, status: status.value, offset: (page - 1) * 20 },
     [debounced, status.value, page, refreshKey],
   );
+
+  // Shown while the log is empty, and kept after loading so its links stay visible.
+  const [showSample, setShowSample] = useState(false);
+  useEffect(() => {
+    if (!loading && data?.total === 0 && !debounced && status.value === 'active') setShowSample(true);
+  }, [loading, data, debounced, status.value]);
 
   const rows = (data?.decisions ?? []).map((d) => ({
     key: d.id,
@@ -348,6 +355,11 @@ function DecisionsTab({ onOpen, refreshKey, onLog }) {
         </Button>
       </Inline>
       {error ? <SectionMessage appearance="error">{error}</SectionMessage> : null}
+      {showSample ? (
+        <Box xcss={cardStyle('neutral')}>
+          <SampleData onLoaded={onChanged} />
+        </Box>
+      ) : null}
       <DynamicTable
         head={{
           cells: [
@@ -600,7 +612,198 @@ function ScanPage() {
   );
 }
 
-function SettingsTab() {
+const SAMPLE_PROGRESS = {
+  creating: 'Creating the sample page and work items…',
+  capturing: 'Reading the sample page for decisions. This usually takes under a minute.',
+  checking: 'Checking the work items against the new decisions…',
+};
+const NO_PAGE = { label: 'No page: add the decisions directly', value: '' };
+
+function SampleData({ onLoaded }) {
+  const { loading, data, error: loadError } = useRemote('sample.options', {}, []);
+  const [project, setProject] = useState(null);
+  const [space, setSpace] = useState(null);
+  const [status, setStatus] = useState(null);
+  const [error, setError] = useState(null);
+  const [runId, setRunId] = useState(0);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [removed, setRemoved] = useState(null);
+  const polls = useRef(0);
+  const loadedRef = useRef(onLoaded);
+  loadedRef.current = onLoaded;
+
+  const projectOptions = (data?.projects ?? []).map((p) => ({ label: `${p.name} (${p.key})`, value: p.key }));
+  const spaceOptions = [...(data?.spaces ?? []).map((sp) => ({ label: `${sp.name} (${sp.key})`, value: sp.id })), NO_PAGE];
+
+  useEffect(() => {
+    if (!data) return;
+    setStatus({ job: data.job, last: data.last });
+    setProject((p) => p ?? projectOptions[0] ?? null);
+    setSpace((sp) => sp ?? spaceOptions[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+
+  const phase = status?.job?.status;
+  const active = Boolean(SAMPLE_PROGRESS[phase]) && Date.now() - (status?.job?.at ?? 0) < 5 * 60 * 1000;
+
+  useEffect(() => {
+    if (!active) return undefined;
+    const timer = setTimeout(async () => {
+      polls.current += 1;
+      if (polls.current > 80) return;
+      try {
+        const next = await call('sample.status');
+        setStatus(next);
+        // Decisions are in once capture finishes; refresh again when the checks are queued.
+        if (['checking', 'done'].includes(next.job?.status) && next.job?.status !== status?.job?.status) loadedRef.current?.();
+      } catch (err) {
+        setError(err.message);
+      }
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [status, active, runId]);
+
+  const remove = async () => {
+    setError(null);
+    setRemoving(true);
+    try {
+      const out = await call('sample.remove');
+      setRemoved(out);
+      setConfirmRemove(false);
+      setStatus((st) => ({ job: { status: 'removed', at: Date.now() }, last: out.kept.length ? st?.last : null }));
+      loadedRef.current?.();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setRemoving(false);
+    }
+  };
+
+  const start = async () => {
+    setError(null);
+    setRemoved(null);
+    polls.current = 0;
+    try {
+      const last = await call('sample.load', { projectKey: project?.value, spaceId: space?.value || null });
+      setStatus({ job: { status: space?.value ? 'capturing' : 'checking', at: Date.now() }, last });
+      setRunId((n) => n + 1);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  if (loading) return <Spinner size="small" />;
+  if (loadError) return <SectionMessage appearance="error">{loadError}</SectionMessage>;
+
+  const last = status?.last;
+  const firstConflict = last?.issues?.[0];
+  return (
+    <Stack space="space.150">
+      <Stack space="space.050">
+        <Heading size="small">Sample data</Heading>
+        <Text size="small" color="color.text.subtle">
+          Try Precedent with a made-up company, Northwind Payments. This creates one Confluence page with four decisions
+          (plus one written as prose, for the review inbox) and six Jira work items. Three contradict a decision straight
+          away, and a fourth does once you confirm the decision waiting in the review inbox.
+        </Text>
+      </Stack>
+      {projectOptions.length ? (
+        <Inline space="space.150" alignBlock="end" shouldWrap>
+          <Stack space="space.050">
+            <Label labelFor="sample-project">Jira space for the work items</Label>
+            <Box xcss={{ width: '280px' }}>
+              <Select inputId="sample-project" options={projectOptions} value={project} onChange={setProject} />
+            </Box>
+          </Stack>
+          <Stack space="space.050">
+            <Label labelFor="sample-space">Confluence space for the page</Label>
+            <Box xcss={{ width: '280px' }}>
+              <Select inputId="sample-space" options={spaceOptions} value={space} onChange={(opt) => setSpace(opt ?? NO_PAGE)} />
+            </Box>
+          </Stack>
+          <LoadingButton appearance="primary" isLoading={active} isDisabled={!project} onClick={start}>
+            Load sample data
+          </LoadingButton>
+        </Inline>
+      ) : (
+        <SectionMessage appearance="warning">You need permission to create work items in at least one Jira space.</SectionMessage>
+      )}
+      {error ? <SectionMessage appearance="error">{error}</SectionMessage> : null}
+      {active ? (
+        <Inline space="space.100" alignBlock="center">
+          <Spinner size="small" />
+          <Text size="small" color="color.text.subtle">{SAMPLE_PROGRESS[phase]}</Text>
+        </Inline>
+      ) : null}
+      {phase === 'error' ? <SectionMessage appearance="error">{status.job.error}</SectionMessage> : null}
+      {last && !active && phase !== 'error' ? (
+        <SectionMessage appearance={phase === 'done' && runId ? 'success' : 'information'} title={phase === 'done' && runId ? 'Sample data is ready' : `Sample data loaded ${timeAgo(last.at)}`}>
+          <Stack space="space.100">
+            {firstConflict ? (
+              <Text>
+                Open{' '}
+                <Link href={firstConflict.url} openNewTab>
+                  {firstConflict.key}
+                </Link>{' '}
+                and look at the Precedent section on the right: it flags the Google SSO plan as a conflict. Conflict checks can take
+                another minute to finish.
+              </Text>
+            ) : null}
+            <Inline space="space.100" alignBlock="center" shouldWrap>
+              {last.page?.url ? (
+                <Link href={last.page.url} openNewTab>
+                  Sample page
+                </Link>
+              ) : (
+                <Text size="small">Decisions were added directly.</Text>
+              )}
+              {(last.issues ?? []).map((i) => (
+                <Link key={i.id} href={i.url} openNewTab>
+                  {i.key}
+                </Link>
+              ))}
+            </Inline>
+            <Text size="small" color="color.text.subtle">
+              The release-train decision waits in the Review inbox. Confirm it, then re-check the Friday deploy work item to see it
+              flagged too.
+            </Text>
+            {confirmRemove ? (
+              <Inline space="space.100" alignBlock="center" shouldWrap>
+                <Text size="small">
+                  Permanently delete the {last.issues?.length ?? 0} sample work items and dismiss the sample decisions?
+                </Text>
+                <LoadingButton appearance="danger" isLoading={removing} onClick={remove}>
+                  Remove
+                </LoadingButton>
+                <Button appearance="subtle" onClick={() => setConfirmRemove(false)}>
+                  Cancel
+                </Button>
+              </Inline>
+            ) : (
+              <Box>
+                <Button appearance="subtle" onClick={() => setConfirmRemove(true)}>
+                  Remove sample data
+                </Button>
+              </Box>
+            )}
+          </Stack>
+        </SectionMessage>
+      ) : null}
+      {removed ? (
+        <SectionMessage appearance="success" title="Sample data removed">
+          <Text>
+            Dismissed {removed.dismissed} sample decision{removed.dismissed === 1 ? '' : 's'} and deleted {removed.deleted} work item
+            {removed.deleted === 1 ? '' : 's'}.{removed.kept.length ? ` Couldn't delete ${removed.kept.join(', ')}; you may not have permission.` : ''}
+            {removed.page?.url ? ' The sample page is still in Confluence; delete it there if you like.' : ''}
+          </Text>
+        </SectionMessage>
+      ) : null}
+    </Stack>
+  );
+}
+
+function SettingsTab({ onChanged }) {
   const { loading, data, error } = useRemote('settings.get', {}, []);
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -629,7 +832,9 @@ function SettingsTab() {
 
   return (
     <Stack space="space.300">
+      <SampleData onLoaded={onChanged} />
       <Stack space="space.150">
+        <Heading size="small">Settings</Heading>
         <Inline space="space.100" alignBlock="center">
           <Toggle
             id="auto-comment"
@@ -701,7 +906,7 @@ const App = () => {
         </TabList>
         <TabPanel>
           <Box xcss={{ paddingTop: 'space.200', width: '100%' }}>
-            <DecisionsTab onOpen={setOpenId} refreshKey={refreshKey} onLog={() => setLogging(true)} />
+            <DecisionsTab onOpen={setOpenId} refreshKey={refreshKey} onLog={() => setLogging(true)} onChanged={refresh} />
           </Box>
         </TabPanel>
         <TabPanel>
@@ -716,7 +921,7 @@ const App = () => {
         </TabPanel>
         <TabPanel>
           <Box xcss={{ paddingTop: 'space.200', width: '100%' }}>
-            <SettingsTab />
+            <SettingsTab onChanged={refresh} />
           </Box>
         </TabPanel>
       </Tabs>

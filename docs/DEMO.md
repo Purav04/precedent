@@ -3,6 +3,10 @@
 A small, realistic set of pages and work items for testing and for the video. The story: a payments SaaS made several
 decisions last quarter. New work items, some written by people who weren't there, quietly contradict them.
 
+**Decision Log → Load sample data** creates all of this in one click: one combined page and the six work items below.
+The content is in `src/lib/sample-data.js`. **Remove sample data** undoes it. The manual steps below produce the same
+result.
+
 ## Confluence pages
 
 Create these in one space (for example *Platform*). Use the editor's `/decision` element where marked **[decision]**.

@@ -4,6 +4,7 @@ import { enqueue } from '../lib/jobs.js';
 import { clearJob, releaseLock, setJob, tryLock } from '../lib/settings.js';
 import { captureComment, scanPage } from '../services/capture.js';
 import { checkAndNotify } from '../services/conflicts.js';
+import { SAMPLE_JOB } from '../services/sample.js';
 
 const RELEVANT_ISSUE_FIELDS = new Set(['summary', 'description', 'labels', 'components']);
 
@@ -59,19 +60,55 @@ export async function consumeJob(event) {
 
 const MAX_LOCK_RETRIES = 6;
 
-/** Runs `fn` under a per-subject lock; if another job holds it, try again shortly. */
+/**
+ * Runs `fn` under a per-subject lock; if another job holds it, the job is
+ * queued again shortly. Returns false when `fn` did not run.
+ */
 async function exclusively(subject, body, fn) {
   if (!(await tryLock(subject))) {
     const attempt = (body.attempt ?? 0) + 1;
     if (attempt <= MAX_LOCK_RETRIES) await enqueue({ ...body, attempt }, { delayInSeconds: 20 });
     else console.warn(`[precedent] gave up waiting for ${subject}`);
-    return;
+    return false;
   }
   try {
     await fn();
+    return true;
   } finally {
     await releaseLock(subject);
   }
+}
+
+/** Sample data: capture the page first, then re-check every sample work item against it. */
+async function loadSampleJob(body) {
+  if (body.pageId) {
+    try {
+      const ran = await exclusively(`page:${body.pageId}`, body, () =>
+        scanPage(body.pageId, {
+          mode: 'app',
+          respectWatchList: false,
+          // A trigger may already have scanned the new page; don't pay for it twice.
+          skipUnchanged: true,
+          accountId: body.accountId ?? null,
+          actAs: [body.accountId].filter(Boolean),
+        }),
+      );
+      if (!ran) {
+        if ((body.attempt ?? 0) >= MAX_LOCK_RETRIES) await setJob(SAMPLE_JOB, { status: 'error', error: 'Timed out waiting to read the sample page.' });
+        return;
+      }
+    } catch (err) {
+      await setJob(SAMPLE_JOB, { status: 'error', error: `Couldn't capture the sample page: ${String(err?.message ?? err).slice(0, 240)}` });
+      if (err?.status === 404 || err?.status === 403) return;
+      throw err;
+    }
+  }
+  await setJob(SAMPLE_JOB, { status: 'checking' });
+  for (const issueId of body.issueIds ?? []) {
+    await setJob(`jira:${issueId}`, { status: 'running' });
+    await enqueue({ type: 'check-issue', issueId: String(issueId), force: true });
+  }
+  await setJob(SAMPLE_JOB, { status: 'done' });
 }
 
 async function runJob(body) {
@@ -111,6 +148,8 @@ async function runJob(body) {
         }
       });
     }
+    case 'load-sample':
+      return loadSampleJob(body);
     case 'capture-comment':
       await captureComment(body.issueId, body.commentId);
       return;

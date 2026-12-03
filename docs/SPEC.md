@@ -58,7 +58,8 @@ who write their decisions down somewhere but never see them again.
 - Auto-comment on a work item when a new conflict is found (setting, on by default).
 - Settings: watched spaces, auto-comment toggle, auto-confirm native decisions.
 - **"Load sample data"** button: creates a demo Confluence page and Jira work items on the judge's
-  site so they can see a conflict within two minutes of installing.
+  site so they can see a conflict within two minutes of installing. *(Built: Decision Log empty state and Settings,
+  with "Remove sample data". Needs `write:page:confluence`; without Confluence it logs the decisions directly.)*
 - `rovo:skill` "decision-review": how to review a proposal against precedent.
 - Jira comment trigger: capture "we decided…" from comments into the review inbox.
 

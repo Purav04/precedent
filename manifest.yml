@@ -361,6 +361,8 @@ permissions:
       allowImpersonation: true
     read:space:confluence:
       allowImpersonation: true
+    # "Load sample data" creates a demo page as the user who clicks it.
+    write:page:confluence: {}
     read:graph:user:atlassian: {}
     read:graph:team:atlassian: {}
     read:graph:page:confluence: {}

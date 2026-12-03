@@ -9,6 +9,7 @@ import { decisionRef } from '../lib/util.js';
 import { logDecision, pageDecisions } from '../services/capture.js';
 import { panelState } from '../services/conflicts.js';
 import * as decisions from '../services/decisions.js';
+import { loadSample, removeSample, sampleOptions, sampleStatus } from '../services/sample.js';
 
 // With "type": "module" the bundler hands back module.exports for a CJS default import.
 const Resolver = typeof ResolverModule === 'function' ? ResolverModule : ResolverModule.default;
@@ -108,6 +109,16 @@ define('scan.status', async ({ pageId }) => {
   const [job, list] = await Promise.all([getJob(`page:${pageId}`), pageDecisions(pageId)]);
   return { job, decisions: list.map(withRef) };
 });
+
+define('sample.options', async () => sampleOptions());
+
+define('sample.load', async ({ projectKey, spaceId }, context) =>
+  loadSample({ projectKey: projectKey ? String(projectKey) : null, spaceId: spaceId ? String(spaceId) : null }, { accountId: context.accountId ?? null }),
+);
+
+define('sample.status', async () => sampleStatus());
+
+define('sample.remove', async () => removeSample());
 
 // --- Confluence byline --------------------------------------------------------
 

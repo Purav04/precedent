@@ -19,21 +19,25 @@ Built on Atlassian Forge for Codegeist 2026 · Runs on Atlassian (no egress, no 
 1. **Install** with the **[Precedent installation link](https://developer.atlassian.com/console/install/bad607c8-ea50-40ea-a2b2-d3ef4bf15637?signature=AYABeFU%2FA%2BWjD5iHv7Ogg2UjjksAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBjh5itWh38UXIF%2BOL%2FJmEkwAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDG%2B3uUl36hQ4uxRqmgIBEIA7sTHruxS6oAsxc1mdMgAS3mbz0L62AmwVyNgGngUg1TwMTy5O6Xk2GR84XaqIbM7xl2GbufLi6jXCC%2FgAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE3saMQAddh0p8EBVoSqSuNAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMW0biZKl0MZcR7A4lAgEQgDvG2v%2BFZmnugEfpBCsbKh7hT%2BgflOqjI6IZI%2BtuiBLueuzMgQui1rJjIktOOaeaqnGUMTv5Vf64o1L07gAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAV6smvHTmM%2Bf3UqFv9bEHjwAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAyuiFJB5ikGuaQyTaMCARCAOyw0i4rmboYYO%2B00gmG6Fn5ZHjBEu9kLAt0s7KXzETEETARJ%2Ff6WyTCHpWm8X%2FgMKm97jFLD%2BEtNXy0GAgAAAAAMAAAQAAAAAAAAAAAAAAAAAM8wI0iTlVfucrPpWJ65c3z%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJpG%2BQMfMxDIL2EaNEeC0vRopdwNgS5X49gMDst4Al5EYr7UDm6si5Kq%2FqrJlKwqs13EkWuOx4uO7h2sxArOfekAJg%3D&product=jira&product=confluence)** (also in the Devpost submission). Install it on
    **Jira** (the required app), then connect **Confluence** when you're prompted, or later from *Admin → Apps →
    Connected apps*. Approve the scopes. Rovo must be enabled on the site to use the agent.
-2. **Create a decision.** In Confluence, create a page called *"Identity: architecture decisions"*. Type `/decision`
-   and add: `SAML single sign-on is only available on the Enterprise plan, because SSO support costs us ~$40/seat/yr.`
-   Publish it. Within a minute or so it appears in **Apps → Decision Log** (Jira or Confluence), and in the page's
-   **Decisions** byline.
-   *(Shortcut: Decision Log → Settings → "Capture decisions from a page" with the page URL.)*
-3. **Trigger a conflict.** In Jira, create a work item: *"Add Google SSO to the Free plan to improve sign-up
-   conversion."* The **Precedent** section at the bottom of the work item's right-hand column shows a red
-   *1 conflict* label within a minute. Expand it to see **DEC-1**, the evidence, the original rationale and who to
-   talk to. With auto-comment on (the default), Precedent also comments on the work item.
+2. **Load sample data (fastest).** In Jira, open **Apps → Decision Log**. While the log is empty it offers
+   **Load sample data** (it's also under the Settings tab). Pick a Jira space and a Confluence space and click the
+   button. Precedent creates a page for a made-up company, Northwind Payments, with four decisions, and six work items.
+   Within about a minute the decisions are in the log and the work items have been checked.
+   **Remove sample data** deletes the sample work items and dismisses the sample decisions afterwards.
+   *Or do it by hand:* in Confluence, create a page, type `/decision` and add: `SAML single sign-on is only
+   available on the Enterprise plan, because SSO support costs us ~$40/seat/yr.` Publish it, and it appears in the
+   Decision Log and in the page's **Decisions** byline.
+3. **See the conflict.** Open the work item *"Add Google SSO to the Free plan to boost sign-up conversion"* (or create
+   it). The **Precedent** section at the bottom of the work item's right-hand column shows a red *conflict* label.
+   Expand it to see the decision, the evidence, the original rationale and who to talk to. With auto-comment on
+   (the default), Precedent also comments on the work item.
 4. **Ask Rovo.** Open Rovo Chat → *Precedent* agent: "Why is SSO Enterprise-only?", "Does PAY-1 conflict with anything?",
    "Supersede DEC-1: SSO is included in every plan, because our IdP costs dropped."
-5. **Review inbox.** Pages written in prose produce *pending* decisions. Confirm or dismiss them in
-   Decision Log → Review inbox.
+5. **Review inbox.** Decisions written as prose are captured as *pending*. The sample page's weekly release train is
+   one. Confirm it in Decision Log → Review inbox, then **Re-check** the *"Ship the invoices export on Friday
+   evening"* work item to see it flagged.
 
-A ready-made demo dataset (pages and work items) is in [docs/DEMO.md](docs/DEMO.md).
+The sample dataset is described in [docs/DEMO.md](docs/DEMO.md).
 
 ### Connect a coding agent (MCP, Preview)
 

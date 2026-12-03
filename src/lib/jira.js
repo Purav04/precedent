@@ -139,3 +139,49 @@ export async function displayNames(accountIds, mode = 'user') {
   }
   return names;
 }
+
+/** Projects the current user can create work items in. */
+export async function creatableProjects() {
+  const res = await asUser().requestJira(route`/rest/api/3/project/search?action=create&maxResults=50&orderBy=name`, {
+    headers: { Accept: 'application/json' },
+  });
+  await ensureOk(res, 'List projects');
+  const body = await res.json();
+  return (body.values ?? []).map((p) => ({ id: String(p.id), key: p.key, name: p.name, type: p.projectTypeKey ?? '' }));
+}
+
+export async function issueTypesFor(projectKey) {
+  const res = await asUser().requestJira(route`/rest/api/3/issue/createmeta/${projectKey}/issuetypes?maxResults=50`, {
+    headers: { Accept: 'application/json' },
+  });
+  await ensureOk(res, `Read work types for ${projectKey}`);
+  const body = await res.json();
+  return (body.issueTypes ?? body.values ?? []).map((t) => ({ id: String(t.id), name: t.name, subtask: Boolean(t.subtask) }));
+}
+
+/**
+ * Creates work items as the current user. Returns the created items and the
+ * per-item errors Jira reported (by index into `items`).
+ */
+export async function createIssues(items) {
+  const res = await asUser().requestJira(route`/rest/api/3/issue/bulk`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ issueUpdates: items.map((fields) => ({ fields })) }),
+  });
+  if (!res.ok && res.status !== 201 && res.status !== 400) await ensureOk(res, 'Create work items');
+  const body = await res.json().catch(() => ({}));
+  const errors = (body.errors ?? []).map((e) => ({
+    index: e.failedElementNumber,
+    message: Object.values(e.elementErrors?.errors ?? {}).concat(e.elementErrors?.errorMessages ?? []).join('; ') || 'Unknown error',
+  }));
+  const site = await siteUrl();
+  const created = (body.issues ?? []).map((i) => ({ id: String(i.id), key: i.key, url: site ? `${site}/browse/${i.key}` : '' }));
+  return { created, errors };
+}
+
+/** Deletes a work item as the current user. Returns true when it's gone. */
+export async function deleteIssue(issueIdOrKey) {
+  const res = await asUser().requestJira(route`/rest/api/3/issue/${issueIdOrKey}`, { method: 'DELETE' });
+  return res.ok || res.status === 404;
+}

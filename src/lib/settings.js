@@ -68,3 +68,16 @@ export async function getScannedVersion(pageId) {
 export async function setScannedVersion(pageId, version) {
   await kvs.set(scannedKey(pageId), { version, at: Date.now() });
 }
+
+// What "Load sample data" created last, so the UI can link to it.
+export async function getSampleRecord() {
+  return (await kvs.get('sample')) ?? null;
+}
+
+export async function setSampleRecord(record) {
+  await kvs.set('sample', { ...record, at: Date.now() });
+}
+
+export async function clearSampleRecord() {
+  await kvs.delete('sample');
+}
