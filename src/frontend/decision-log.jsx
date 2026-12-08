@@ -78,6 +78,22 @@ function DecisionDetail({ id, onClose, onChanged }) {
   const [rationale, setRationale] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
+  const [dismissing, setDismissing] = useState(false);
+
+  const dismiss = async () => {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await call('log.dismiss', { id });
+      setDismissing(false);
+      onChanged();
+      reload();
+    } catch (err) {
+      setSaveError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const supersede = async () => {
     setSaving(true);
@@ -194,12 +210,37 @@ function DecisionDetail({ id, onClose, onChanged }) {
                 </Stack>
               </Box>
             ) : null}
+
+            {dismissing ? (
+              <SectionMessage appearance="warning" title={`Dismiss ${d.ref}?`}>
+                <Stack space="space.100">
+                  <Text>
+                    Use this for something that was never really a decision, or was captured by mistake. Precedent stops checking
+                    work against it and won't capture it again. To record that the team changed its mind, supersede it instead.
+                  </Text>
+                  {saveError ? <Text color="color.text.danger">{saveError}</Text> : null}
+                  <ButtonGroup>
+                    <LoadingButton appearance="danger" isLoading={saving} onClick={dismiss}>
+                      Dismiss {d.ref}
+                    </LoadingButton>
+                    <Button appearance="subtle" onClick={() => setDismissing(false)}>
+                      Cancel
+                    </Button>
+                  </ButtonGroup>
+                </Stack>
+              </SectionMessage>
+            ) : null}
           </Stack>
         ) : null}
       </ModalBody>
       <ModalFooter>
-        {d?.status === 'active' && !superseding ? (
-          <Button onClick={() => setSuperseding(true)}>Supersede…</Button>
+        {d?.status === 'active' && !superseding && !dismissing ? (
+          <>
+            <Button appearance="subtle" onClick={() => setDismissing(true)}>
+              Dismiss…
+            </Button>
+            <Button onClick={() => setSuperseding(true)}>Supersede…</Button>
+          </>
         ) : null}
         <Button appearance="primary" onClick={onClose}>
           Close
@@ -428,6 +469,13 @@ function InboxCard({ decision, onDone }) {
             </Lozenge>
           ) : null}
         </Inline>
+        {decision.replaces ? (
+          <Box xcss={quoteStyle}>
+            <Text size="small" color="color.text.subtle">
+              Replaces {decision.replaces.ref}: {decision.replaces.statement || decision.replaces.title}
+            </Text>
+          </Box>
+        ) : null}
         <Textfield defaultValue={decision.title} onChange={(e) => setTitle(e.target.value)} />
         <TextArea defaultValue={decision.statement} onChange={(e) => setStatement(e.target.value)} />
         {decision.rationale ? (
@@ -442,7 +490,7 @@ function InboxCard({ decision, onDone }) {
             </Text>
           </Box>
         ) : null}
-        <DecisionMeta decision={decision} />
+        <DecisionMeta decision={decision} verb={decision.supersedesId ? 'Proposed' : 'Decided'} />
         {error ? <SectionMessage appearance="error">{error}</SectionMessage> : null}
         <Inline space="space.100" alignBlock="center">
           <LoadingButton appearance="primary" isLoading={busy === 'confirm'} onClick={() => act('confirm')}>

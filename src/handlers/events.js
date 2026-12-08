@@ -1,5 +1,5 @@
 // Product-event triggers, lifecycle events and the async queue consumer.
-import { ensureSchema } from '../lib/db.js';
+import { ensureSchema, forgetWorkItem } from '../lib/db.js';
 import { enqueue } from '../lib/jobs.js';
 import { clearJob, releaseLock, setJob, tryLock } from '../lib/settings.js';
 import { captureComment, scanPage } from '../services/capture.js';
@@ -24,6 +24,12 @@ export async function onConfluencePage(event) {
 export async function onJiraIssue(event) {
   const issueId = event?.issue?.id;
   if (!issueId) return;
+  if (String(event?.eventType ?? '').includes('deleted')) {
+    await ensureSchema();
+    await forgetWorkItem(String(issueId));
+    await clearJob(`jira:${issueId}`);
+    return;
+  }
   if (String(event?.eventType ?? '').includes('updated')) {
     const items = event?.changelog?.items ?? [];
     const relevant = items.some((i) => RELEVANT_ISSUE_FIELDS.has(String(i.fieldId ?? i.field ?? '').toLowerCase()));

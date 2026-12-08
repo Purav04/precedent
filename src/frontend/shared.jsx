@@ -74,13 +74,13 @@ export const tileStyle = xcss({
 });
 
 /** "Decided 2026-08-03 by @A @B · Source: Page" */
-export function DecisionMeta({ decision, showSource = true }) {
+export function DecisionMeta({ decision, showSource = true, verb = 'Decided' }) {
   const people = (decision.decidedBy ?? []).filter((p) => p.accountId);
   const names = (decision.decidedBy ?? []).filter((p) => !p.accountId && p.name).map((p) => p.name);
   return (
     <Inline space="space.100" alignBlock="center" shouldWrap>
       <Text size="small" color="color.text.subtlest">
-        {decision.decidedAt ? `Decided ${decision.decidedAt}` : 'Decision date unknown'}
+        {decision.decidedAt ? `${verb} ${decision.decidedAt}` : 'Decision date unknown'}
         {names.length ? ` by ${names.slice(0, 3).join(', ')}` : people.length ? ' by' : ''}
       </Text>
       {people.slice(0, 3).map((p) => (

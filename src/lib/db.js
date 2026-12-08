@@ -379,6 +379,14 @@ export async function upsertLink({ decisionId, targetType, targetId, targetKey, 
   );
 }
 
+/** Forgets a deleted work item: its cached check, verdicts and links. */
+export async function forgetWorkItem(issueId) {
+  const subjectKey = `jira:${issueId}`;
+  await run('DELETE FROM checks WHERE subject_key = ?', subjectKey);
+  await run('DELETE FROM verdicts WHERE subject_key = ?', subjectKey);
+  await removeLinksForTarget('jira-issue', issueId);
+}
+
 export async function removeLinksForTarget(targetType, targetId) {
   await run('DELETE FROM decision_links WHERE target_type = ? AND target_id = ?', targetType, String(targetId));
 }

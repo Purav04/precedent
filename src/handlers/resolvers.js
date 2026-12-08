@@ -1,7 +1,7 @@
 // UI Kit resolvers for the issue panel, Decision Log and Confluence byline.
 import ResolverModule from '@forge/resolver';
 import { listSpaces, pageIdFrom } from '../lib/confluence.js';
-import { ensureSchema, setVerdict } from '../lib/db.js';
+import { ensureSchema, getDecisionsByIds, setVerdict } from '../lib/db.js';
 import { enqueue } from '../lib/jobs.js';
 import { getJob, getSettings, saveSettings, setJob } from '../lib/settings.js';
 import * as twg from '../lib/twg.js';
@@ -69,7 +69,14 @@ define('decision.whoToAsk', async ({ decisionId }, context) => {
 
 define('log.list', async ({ query, status, offset }) => {
   const { decisions: list, total } = await decisions.search({ query, status: status || 'active', limit: 20, offset });
-  return { decisions: list.map(withRef), total };
+  // Change proposals say which decision they would replace.
+  const previousIds = [...new Set(list.map((d) => d.supersedesId).filter(Boolean))];
+  const previous = new Map((previousIds.length ? await getDecisionsByIds(previousIds) : []).map((d) => [d.id, d]));
+  const replaces = (d) => {
+    const p = previous.get(d.supersedesId);
+    return p ? { ref: decisionRef(p.seq), title: p.title, statement: p.statement } : null;
+  };
+  return { decisions: list.map((d) => ({ ...withRef(d), replaces: replaces(d) })), total };
 });
 
 define('log.detail', async ({ id }, context) => decisions.decisionDetail(id, { cloudId: context.cloudId }));

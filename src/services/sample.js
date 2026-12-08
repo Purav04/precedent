@@ -5,7 +5,7 @@
 // and checks then go through the normal queue pipeline: the page is scanned
 // first, then every work item is re-checked so the results use the new decisions.
 import { createPage, listSpaces } from '../lib/confluence.js';
-import { decisionsBySource, ensureSchema, getDecisionsByIds, removeLinksForTarget, updateDecision } from '../lib/db.js';
+import { decisionsBySource, ensureSchema, forgetWorkItem, getDecisionsByIds, updateDecision } from '../lib/db.js';
 import { creatableProjects, createIssues, deleteIssue, issueTypesFor } from '../lib/jira.js';
 import { enqueue } from '../lib/jobs.js';
 import {
@@ -128,7 +128,7 @@ export async function removeSample() {
   for (const issue of record.issues ?? []) {
     if (await deleteIssue(issue.id)) {
       deleted += 1;
-      await removeLinksForTarget('jira-issue', issue.id);
+      await forgetWorkItem(issue.id);
     } else {
       kept.push(issue);
     }

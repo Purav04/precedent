@@ -1,5 +1,6 @@
 // Decision lifecycle: look up, confirm, dismiss, supersede, and describe.
 import {
+  activeDecisions,
   countByStatus,
   ensureSchema,
   getDecisionById,
@@ -161,19 +162,22 @@ function editsToPatch(edits = {}) {
 /** Numbers for the Decision Log header and insights tab. */
 export async function stats() {
   await ensureSchema();
-  const [counts, checks] = await Promise.all([countByStatus(), recentChecks(300)]);
+  const [counts, checks, active] = await Promise.all([countByStatus(), recentChecks(300), activeDecisions(500)]);
+  // Only conflicts with decisions that still apply count; dismissed or superseded ones are history.
+  const activeById = new Map(active.map((d) => [d.id, d]));
   const conflictCounts = new Map();
   let workItemsWithConflicts = 0;
   for (const check of checks) {
-    const conflicts = (check.result?.findings ?? []).filter((f) => f.relation === 'conflicts');
+    const conflicts = (check.result?.findings ?? []).filter((f) => f.relation === 'conflicts' && activeById.has(f.decisionId));
     if (conflicts.length) workItemsWithConflicts += 1;
     for (const f of conflicts) conflictCounts.set(f.decisionId, (conflictCounts.get(f.decisionId) ?? 0) + 1);
   }
-  const topIds = [...conflictCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const top = [];
-  for (const [id, count] of topIds) {
-    const d = await getDecisionById(id);
-    if (d) top.push({ id, ref: decisionRef(d.seq), title: d.title, count });
-  }
+  const top = [...conflictCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([id, count]) => {
+      const d = activeById.get(id);
+      return { id, ref: decisionRef(d.seq), title: d.title, count };
+    });
   return { counts, checkedWorkItems: checks.length, workItemsWithConflicts, mostContradicted: top };
 }
