@@ -1,6 +1,6 @@
 // Sample dataset ("Northwind Payments") for the "Load sample data" button.
 // Pure: builds the Confluence page body, the Jira work items, and the decisions
-// used when Confluence isn't connected. Mirrors docs/DEMO.md.
+// used when Confluence isn't connected.
 
 export const SAMPLE_PAGE_TITLE = 'Northwind Payments: architecture decisions (Precedent sample)';
 

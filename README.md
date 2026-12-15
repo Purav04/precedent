@@ -37,7 +37,7 @@ Built on Atlassian Forge for Codegeist 2026 · Runs on Atlassian (no egress, no 
    one. Confirm it in Decision Log → Review inbox, then open the *"Ship the invoices export on Friday evening"* work
    item and expand **Precedent**: it re-checks against the new decision and flags the Friday deploy.
 
-The sample dataset is described in [docs/DEMO.md](docs/DEMO.md).
+The sample dataset is defined in [src/lib/sample-data.js](src/lib/sample-data.js).
 
 ### Connect a coding agent (MCP, Preview)
 
@@ -70,8 +70,6 @@ Teamwork Graph (as the user) ─► deciders' teams, page owners/contributors, g
 - **LLM:** Forge LLMs (`@forge/llm`, Atlassian-hosted models) with forced tool calls for structured output.
 - **Storage:** Forge SQL for decisions, checks, verdicts and links; KVS for settings and job markers.
 - **Permissions:** UI and Rovo calls run as the user. Triggers and queue jobs run as the app.
-
-Full design: [docs/SPEC.md](docs/SPEC.md).
 
 ## Development
 
