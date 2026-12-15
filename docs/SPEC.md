@@ -4,7 +4,7 @@
 > and warns you when new work quietly contradicts it.
 
 Codegeist 2026 · Category: **Apps for Software Teams** · Bonus entries: **Rovo agent** (primary),
-**Rovo MCP**, **Teamwork Graph** · Deadline: **Tue 22 Dec 2026, 12:00 PM PT** (target: submit 21 Dec)
+**Rovo MCP**, **Teamwork Graph**
 
 ---
 
@@ -125,17 +125,7 @@ Rovo MCP server (same actions) ────────────────�
   `created_at`
 - `decision_links`: `decision_id`, `target_type`, `target_id`, `target_key`, `relation`, `created_at`
 
-## 6. Judging criteria → what we show
-
-| Criterion | How Precedent earns it |
-|---|---|
-| Technological implementation | Real pipeline: event triggers, async queue, SQL, two-stage retrieval and LLM judging, Teamwork Graph, Rovo agent, MCP. Works on any page or work item, not a canned path |
-| Design | Native UI Kit look; one coherent loop (capture → catch → ask); human-in-the-loop inbox; clear empty and error states |
-| Potential impact | A specific audience and a measurable cost (rework, re-litigated decisions); a demo scenario everyone recognises |
-| Innovation | Contradiction detection, not search: precedent is pushed to you at the moment work starts, including in the IDE over MCP |
-| Presentation | A 4-minute video with one storyline (SSO decision → conflicting ticket → Rovo → Claude Code) |
-
-## 7. Risks and spikes (do first, on the dev site)
+## 6. Risks and spikes (do first, on the dev site)
 
 1. `@forge/llm` on a developer site and through an installation link: availability and billing.
 2. Forge SQL migrations on install; latency of the first query.
@@ -173,13 +163,3 @@ Rovo MCP server (same actions) ────────────────�
    - An empty check summary now falls back to a generated one.
 8. From 2027-01-05, apps with `rovo:mcp` or `rovo:skill` must define `app.rovo` (tag ≤ 8 chars, description ≤ 100,
    keywords ≤ 50 chars in total). It is added.
-
-## 8. Timeline
-
-| Dates | Milestone |
-|---|---|
-| Nov 19–25 | Environment, deploy the skeleton, spike risks 1–6, seed demo data |
-| Nov 26–Dec 6 | P0 end to end |
-| Dec 7–13 | P1, polish, empty and error states, cost tuning |
-| Dec 14–17 | Clean-site install test, README and judge instructions, optional Marketplace submission |
-| Dec 18–21 | Video, Devpost write-up, submit on **21 Dec** |
