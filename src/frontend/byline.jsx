@@ -51,11 +51,10 @@ const App = () => {
       {list.map((d) => (
         <Stack key={d.id} space="space.025">
           <Inline space="space.100" alignBlock="center">
+            <Text weight="semibold">{d.ref}</Text>
             <StatusLozenge status={d.status} />
-            <Text weight="medium">
-              {d.ref} · {d.title}
-            </Text>
           </Inline>
+          <Text weight="medium">{d.title}</Text>
           <Text size="small" color="color.text.subtle">
             {d.statement}
           </Text>

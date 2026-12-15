@@ -147,9 +147,15 @@ async function runJob(body) {
             reason: result.reason ?? null,
           });
         } catch (err) {
-          await setJob(subject, { status: 'error', error: String(err?.message ?? err).slice(0, 300) });
           // Permission errors won't fix themselves on retry.
-          if (err?.status === 404 || err?.status === 403) return;
+          const denied = err?.status === 404 || err?.status === 403;
+          if (denied && body.fromTrigger) {
+            // Nobody asked for this scan, so don't leave an error on the page's byline.
+            console.warn('[precedent] background scan could not read page', body.pageId, err.status);
+            return;
+          }
+          await setJob(subject, { status: 'error', error: String(err?.message ?? err).slice(0, 300) });
+          if (denied) return;
           throw err;
         }
       });
